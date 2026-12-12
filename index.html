@@ -448,7 +448,7 @@ renderer.setAnimationLoop(now => {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { btn.disabled = true; label.textContent = 'No audio'; return; }
 
-  let ctx = null, bus, master, timer = null, on = false, stopTimer = null;
+  let ctx = null, bus, master, timer = null, stopTimer = null;
   let nextKoto = 0, nextFlute = 0, nextBowl = 0, kd = 5;
   const kotoCache = new Map();
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -616,39 +616,71 @@ renderer.setAnimationLoop(now => {
     while (nextBowl < ahead) nextBowl = bowl(nextBowl);
   }
 
+  // Music is on by default. Browsers only let sound start after the visitor interacts
+  // with the page, so we try at once and otherwise start on the first click, tap, drag
+  // or key press. Turning it off is remembered for the next visit.
+  const PREF = 'dojo.music';
+  let wanted = true, playing = false;
+  try { wanted = localStorage.getItem(PREF) !== 'off'; } catch (e) {}
+
   function setState(v) {
-    on = v;
+    wanted = v;
     btn.setAttribute('aria-pressed', String(v));
     label.textContent = v ? 'Music on' : 'Play music';
+    try { localStorage.setItem(PREF, v ? 'on' : 'off'); } catch (e) {}
   }
 
-  btn.addEventListener('click', async () => {
+  function begin() {
+    if (playing || !wanted || ctx.state !== 'running') return;
+    playing = true;
+    clearTimeout(stopTimer);
+    const t = ctx.currentTime;
+    nextBowl = t + 0.2; nextKoto = t + 1.5; nextFlute = t + 7;
+    master.gain.cancelScheduledValues(t);
+    master.gain.setValueAtTime(master.gain.value, t);
+    master.gain.linearRampToValueAtTime(0.85, t + 2.5);
+    tick(); timer = setInterval(tick, 250);
+    disarm();
+  }
+
+  function halt() {
+    clearInterval(timer); timer = null;
+    if (!ctx || !playing) return;
+    playing = false;
+    const now = ctx.currentTime;
+    master.gain.cancelScheduledValues(now);
+    master.gain.setValueAtTime(master.gain.value, now);
+    master.gain.linearRampToValueAtTime(0, now + 0.8);
+    stopTimer = setTimeout(() => { if (!playing) ctx.suspend(); }, 900);
+  }
+
+  function tryStart() {
     try {
-      if (!ctx) setup();
-      const now = ctx.currentTime;
-      if (!on) {
-        clearTimeout(stopTimer);
-        await ctx.resume();
-        const t = ctx.currentTime;
-        nextBowl = t + 0.2; nextKoto = t + 1.5; nextFlute = t + 7;
-        master.gain.cancelScheduledValues(t);
-        master.gain.setValueAtTime(master.gain.value, t);
-        master.gain.linearRampToValueAtTime(0.85, t + 2.5);
-        tick(); timer = setInterval(tick, 250);
-        setState(true);
-      } else {
-        clearInterval(timer); timer = null;
-        master.gain.cancelScheduledValues(now);
-        master.gain.setValueAtTime(master.gain.value, now);
-        master.gain.linearRampToValueAtTime(0, now + 0.8);
-        stopTimer = setTimeout(() => ctx.suspend(), 900);
-        setState(false);
+      if (!ctx) {
+        setup();
+        ctx.onstatechange = () => { if (ctx.state === 'running') begin(); };
       }
-    } catch (e) {
-      console.warn('music', e);
-      setState(false);
-    }
+      if (ctx.state === 'running') begin();
+      else ctx.resume().then(begin, () => {});
+    } catch (e) { console.warn('music', e); }
+  }
+
+  const GESTURES = ['pointerdown', 'pointerup', 'keydown', 'touchend', 'click'];
+  function onGesture(e) {
+    if (e.target && e.target.closest && e.target.closest('#music')) return;   // the button handles itself
+    if (wanted && !playing) tryStart();
+  }
+  function arm() { for (const g of GESTURES) window.addEventListener(g, onGesture, true); }
+  function disarm() { for (const g of GESTURES) window.removeEventListener(g, onGesture, true); }
+
+  btn.addEventListener('click', () => {
+    if (wanted && playing) { setState(false); halt(); }
+    else { setState(true); tryStart(); }        // includes "on but still waiting for a gesture"
   });
+
+  window.__musicPlaying = () => playing;
+  setState(wanted);
+  if (wanted) { arm(); tryStart(); }
 })();
 </script>
 </body>
