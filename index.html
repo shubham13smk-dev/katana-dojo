@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Katana dojo</title>
-<meta name="claude:search" content="Interactive 3D web viewer of the Blender katana dojo: tokonoma alcove with Katana.01, Katana.02, Katana.03 and the ō-yoroi armour, orbit camera, preset views and optional generative Japanese-style ambient music (koto, shakuhachi, temple bowl).">
+<meta name="claude:search" content="Interactive 3D web viewer of the Blender katana dojo: tokonoma alcove with Katana.01, Katana.02, Katana.03, the gold Damascus Katana.04 and the ō-yoroi armour, orbit camera, preset views and optional generative Japanese-style ambient music (koto, shakuhachi, temple bowl).">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
   :root {
@@ -86,7 +86,7 @@
 
 <div id="title" class="panel">
   <h1>The Dojo</h1>
-  <p>Katana.01 in the tokonoma, Katana.02 to its left, the ō-yoroi to its right and Katana.03 on the left wall. Modelled and lit in Blender.</p>
+  <p>Katana.01 in the tokonoma, Katana.02 to its left, the ō-yoroi to its right, Katana.03 on the left wall and the gold Damascus Katana.04 on the right. Modelled and lit in Blender.</p>
 </div>
 <div id="music" class="panel"><button id="musicBtn" type="button" aria-pressed="false" title="Original generative koto and shakuhachi music"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="musicLabel">Play music</span></button></div>
 <div id="hint" class="panel">Drag to orbit · right-drag to pan · scroll to zoom</div>
@@ -168,6 +168,7 @@ spot(B(0.2, 4.32, 2.75), B(0.2, 4.32, 2.75).add(B(-0.08, 0.66, -0.74).multiplySc
 spot(B(-3.1, 4.45, 2.6), B(-3.3, 6.05, 0.9), 0.66);   // A2
 spot(B(3.6, 4.1, 2.9), B(3.3, 6.0, 0.9), 0.79);       // A3, armour
 spot(B(-6.0, 0.2, 2.6), B(-7.6, 0.0, 0.9), 0.66);     // L2, left wall
+spot(B(6.0, -0.2, 2.6), B(7.6, 0.0, 0.9), 0.66);      // R2, right wall
 
 RectAreaLightUniformsLib.init();
 for (const s of [-1, 1]) {                             // daylight through the shoji, facing into the room
@@ -264,7 +265,30 @@ PATTERNS['T3.Habaki'] = `vec3 p = ${BL_OBJ} * 150.0;
 // Orange flat braid with a cream lozenge chain, from the ribbon UVs.
 PATTERNS['T3.Braid'] = `float d = abs(fract(vUvP.x * 2.6) - 0.5) + abs(fract(vUvP.y * 2.0) - 0.5);
     diffuseColor.rgb = d < 0.30 ? ${glc([0.55, 0.15, 0.025])} : (d < 0.42 ? ${glc([0.82, 0.58, 0.3])} : ${glc([0.5, 0.13, 0.02])});`;
-const PATTERN_PBR = { 'T3.GoldOrnate': [1, 0.3], 'T3.TsubaFace': [0.9, 0.32], 'T3.Habaki': [1, 0.27], 'T3.Braid': [0, 0.7] };
+// Katana.04 (gold Damascus katana).
+PATTERNS['T4.GoldOrnate'] = PATTERNS['T3.GoldOrnate'];
+// Tsuba rim: chased silver with dark recesses.
+PATTERNS['T4.SilverOrnate'] = `float g = magicTexN(${BL_OBJ} * 1100.0, 4, 2.6);
+    diffuseColor.rgb = mix(mix(${glc([0.03, 0.025, 0.02])}, ${glc([0.42, 0.42, 0.43])}, hstep(0.32, g)), ${glc([0.8, 0.8, 0.82])}, hstep(0.45, g));`;
+// Tsuba plate: blackened iron with silver relief.
+PATTERNS['T4.TsubaFace'] = `float g = magicTexN(${BL_OBJ} * 900.0, 3, 3.0);
+    diffuseColor.rgb = mix(mix(${glc([0.018, 0.016, 0.015])}, ${glc([0.3, 0.3, 0.31])}, hstep(0.55, g)), ${glc([0.8, 0.8, 0.82])}, hstep(0.68, g));`;
+// Same-nuri saya: grey-green flecked with pale rayskin nodules (noise through a hard ramp).
+PATTERNS['T4.Saya'] = `float g = vnoise(${BL_OBJ} * 6500.0);
+    g = mix(g, 0.5, clamp(fwidth(g) * 1.5, 0.0, 1.0));
+    diffuseColor.rgb = mix(${glc([0.06, 0.068, 0.05])}, ${glc([0.15, 0.16, 0.125])}, hstep(0.52, g));`;
+// Gold Damascus: wave bands across the blade (Blender Z), strongly distorted; three tones.
+for (const [name, c0, c1, c2] of [
+  ['T4.Damascus',     [0.045, 0.028, 0.008], [0.50, 0.34, 0.10], [0.72, 0.52, 0.20]],
+  ['T4.DamascusShin', [0.04, 0.025, 0.007],  [0.40, 0.27, 0.08], [0.60, 0.43, 0.16]],
+  ['T4.DamascusEdge', [0.20, 0.13, 0.04],    [0.70, 0.52, 0.22], [0.88, 0.70, 0.36]]]) {
+  PATTERNS[name] = `vec3 p = ${BL_OBJ} * 700.0;
+    float g = waveBands(p.z * 20.0 + 20.0 * (fbm(p * 0.45) * 2.0 - 1.0));
+    diffuseColor.rgb = mix(mix(${glc(c0)}, ${glc(c1)}, hstep(0.24, g)), ${glc(c2)}, hstep(0.62, g));`;
+}
+const PATTERN_PBR = { 'T3.GoldOrnate': [1, 0.3], 'T3.TsubaFace': [0.9, 0.32], 'T3.Habaki': [1, 0.27], 'T3.Braid': [0, 0.7],
+  'T4.GoldOrnate': [1, 0.3], 'T4.SilverOrnate': [1, 0.28], 'T4.TsubaFace': [0.9, 0.3], 'T4.Saya': [0, 0.32],
+  'T4.Damascus': [1, 0.2], 'T4.DamascusShin': [1, 0.18], 'T4.DamascusEdge': [1, 0.14] };
 
 function addPattern(mat, code) {
   mat.onBeforeCompile = sh => {
@@ -279,8 +303,8 @@ function addPattern(mat, code) {
 }
 
 // ---- Camera views ----------------------------------------------------------------
-const VIEW_LABELS = { 'Cam.Dojo': 'Hall', 'Cam.Alcove': 'Tokonoma', 'Cam.A1': 'Katana.01', 'Cam.A2': 'Katana.02', 'Cam.A3': 'Ō-yoroi', 'Cam.L2': 'Katana.03' };
-const VIEW_ORDER = ['Cam.Dojo', 'Cam.Alcove', 'Cam.A1', 'Cam.A2', 'Cam.L2', 'Cam.A3'];
+const VIEW_LABELS = { 'Cam.Dojo': 'Hall', 'Cam.Alcove': 'Tokonoma', 'Cam.A1': 'Katana.01', 'Cam.A2': 'Katana.02', 'Cam.A3': 'Ō-yoroi', 'Cam.L2': 'Katana.03', 'Cam.R2': 'Katana.04' };
+const VIEW_ORDER = ['Cam.Dojo', 'Cam.Alcove', 'Cam.A1', 'Cam.A2', 'Cam.L2', 'Cam.R2', 'Cam.A3'];
 const views = new Map();
 const nav = document.getElementById('views');
 let tween = null;
