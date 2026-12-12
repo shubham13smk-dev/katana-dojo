@@ -638,7 +638,7 @@ renderer.setAnimationLoop(now => {
     nextBowl = t + 0.2; nextKoto = t + 1.5; nextFlute = t + 7;
     master.gain.cancelScheduledValues(t);
     master.gain.setValueAtTime(master.gain.value, t);
-    master.gain.linearRampToValueAtTime(0.85, t + 2.5);
+    master.gain.linearRampToValueAtTime(0.5, t + 2.5);
     tick(); timer = setInterval(tick, 250);
     disarm();
   }
